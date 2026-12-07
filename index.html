@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Probador de Pines - Diagnóstico de Hardware</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; color: #333; max-width: 450px; margin: 40px auto; padding: 20px; }
+    .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; font-size: 1.3rem; color: #1a1a1a; }
+    label { display: block; margin-top: 15px; font-weight: 600; font-size: 0.9rem; }
+    select, button { width: 100%; padding: 12px; margin-top: 6px; border-radius: 8px; font-size: 1rem; box-sizing: border-box; }
+    select { border: 1px solid #ccc; background: #fff; }
+    button { border: none; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    .btn-primary { background: #0066cc; color: white; }
+    .btn-primary:hover { background: #0052a3; }
+    .btn-success { background: #198754; color: white; }
+    .btn-danger { background: #dc3545; color: white; }
+    button:disabled { background: #d6d8db; color: #6c757d; cursor: not-allowed; }
+    .grid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .status { margin-top: 15px; padding: 10px; border-radius: 6px; font-size: 0.85rem; background: #e9ecef; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Probador de Hardware (Pin por Pin)</h2>
+    
+    <button id="btnConnect" class="btn-primary">1. Conectar Placa (Puerto COM)</button>
+
+    <label for="boardSelect">2. Modelo de Placa:</label>
+    <select id="boardSelect">
+      <option value="esp32">ESP32 (30 / 38 pines)</option>
+      <option value="arduino">Arduino Uno / Nano</option>
+    </select>
+
+    <label for="pinSelect">3. Selecciona el Pin a probar:</label>
+    <select id="pinSelect"></select>
+
+    <label>4. Acción de prueba:</label>
+    <button id="btnBlink" class="btn-success" disabled>Iniciar Parpadeo (Hola Mundo)</button>
+    
+    <div class="grid-btns">
+      <button id="btnOn" class="btn-primary" disabled>Encender (HIGH)</button>
+      <button id="btnOff" class="btn-danger" disabled>Apagar (LOW)</button>
+    </div>
+
+    <div id="statusBox" class="status">Estado: Desconectado</div>
+  </div>
+
+  <script>
+    let port, writer, intervalId = null;
+    let blinkState = 0;
+
+    // Listas de pines seguros de salida digital
+    const pinsByBoard = {
+      esp32:,
+      arduino: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    };
+
+    const btnConnect = document.getElementById('btnConnect');
+    const boardSelect = document.getElementById('boardSelect');
+    const pinSelect = document.getElementById('pinSelect');
+    const btnBlink = document.getElementById('btnBlink');
+    const btnOn = document.getElementById('btnOn');
+    const btnOff = document.getElementById('btnOff');
+    const statusBox = document.getElementById('statusBox');
+
+    function populatePins() {
+      const pins = pinsByBoard[boardSelect.value];
+      pinSelect.innerHTML = pins.map(p => `<option value="${p}">Pin / GPIO ${p} ${p === 2 || p === 13 ? '(LED Integrado)' : ''}</option>`).join('');
+    }
+    boardSelect.addEventListener('change', populatePins);
+    populatePins();
+
+    async function sendCommand(pin, state) {
+      if (!writer) return;
+      await writer.write(`${pin}:${state}\n`);
+      statusBox.textContent = `Enviado -> Pin ${pin} en ${state === 1 ? 'ALTO (3.3V/5V)' : 'BAJO (0V)'}`;
+    }
+
+    function stopBlink() {
+      if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+        btnBlink.textContent = "Iniciar Parpadeo (Hola Mundo)";
+        btnBlink.className = "btn-success";
+      }
+    }
+
+    btnConnect.addEventListener('click', async () => {
+      if (!("serial" in navigator)) {
+        alert("Por favor abre esta herramienta en Google Chrome o Microsoft Edge desde un PC.");
+        return;
+      }
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        
+        const encoder = new TextEncoderStream();
+        encoder.readable.pipeTo(port.writable);
+        writer = encoder.writable.getWriter();
+
+        btnConnect.textContent = "Placa Conectada ✓";
+        btnConnect.disabled = true;
+        btnBlink.disabled = false;
+        btnOn.disabled = false;
+        btnOff.disabled = false;
+        statusBox.textContent = "Estado: Conectado y listo para probar";
+      } catch (e) {
+        statusBox.textContent = "Error: No se pudo abrir el puerto COM.";
+      }
+    });
+
+    btnBlink.addEventListener('click', () => {
+      const pin = pinSelect.value;
+      if (!intervalId) {
+        btnBlink.textContent = "Detener Parpadeo";
+        btnBlink.className = "btn-danger";
+        intervalId = setInterval(() => {
+          blinkState = blinkState === 1 ? 0 : 1;
+          sendCommand(pin, blinkState);
+        }, 500);
+      } else {
+        stopBlink();
+        sendCommand(pin, 0);
+      }
+    });
+
+    btnOn.addEventListener('click', () => { stopBlink(); sendCommand(pinSelect.value, 1); });
+    btnOff.addEventListener('click', () => { stopBlink(); sendCommand(pinSelect.value, 0); });
+    pinSelect.addEventListener('change', () => { stopBlink(); });
+  </script>
+</body>
+</html>
