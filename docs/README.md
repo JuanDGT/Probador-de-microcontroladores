@@ -34,7 +34,7 @@ Ideal para pruebas rápidas de recepción de hardware ("Hola Mundo"), verificaci
 ## Guía de Uso Rápido
 
 1. **Conecta tu placa:** Enchufa el ESP32 o Arduino a un puerto USB de tu computador.
-2. **Abre la herramienta web:** Ingresa al enlace de GitHub Pages de este repositorio.
+2. **Abre la herramienta web:** Ingresa al enlace de GitHub Pages de este repositorio, disponible en "https://juandgt.github.io/Probador-de-microcontroladores/".
 3. **Vincula el puerto:** Haz clic en **"1. Conectar Placa (Puerto COM)"** y selecciona tu dispositivo en la ventana emergente del navegador (ejemplo: `USB Serial (COM3)` o `CP2102 USB to UART`).
 4. **Configura la prueba:**
    * Selecciona el **Modelo de Placa**.
